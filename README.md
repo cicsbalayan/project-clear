@@ -59,8 +59,15 @@ file in `db/migrations`.
 
 ## Deploying
 
-Vercel project in the `sin1` (Singapore) region, next to the Neon database in
-`ap-southeast-1`. Set `DATABASE_URL`, `BETTER_AUTH_SECRET` and
-`BETTER_AUTH_URL` (the production URL) in the Vercel project's environment
-variables, and run `npm run db:migrate` against production before deploying
-schema changes.
+Pushes to `main` on [cicsbalayan/project-clear](https://github.com/cicsbalayan/project-clear)
+deploy to production at https://cics-project-clear.vercel.app (Vercel
+project `cics-project-clear`, region `sin1`, next to the Neon database in
+`ap-southeast-1`). Other branches get preview deployments.
+
+Production needs `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`
+set in the Vercel project's environment variables (already configured).
+Preview deployments have no database variables on purpose, so they can't
+touch production data.
+
+Schema changes: run `npm run db:generate`, commit the migration, and run
+`npm run db:migrate` against production before merging to `main`.
