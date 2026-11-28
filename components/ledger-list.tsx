@@ -1,6 +1,7 @@
 "use client"
 
 import { useDeferredValue, useMemo, useState, type ReactNode } from "react"
+import Link from "next/link"
 import { RiExternalLinkLine, RiSearchLine } from "@remixicon/react"
 
 import { KIND_LABEL, formatPeso, type Kind } from "@/lib/ledger"
@@ -16,6 +17,8 @@ export type LedgerItem = {
   counterparty: string | null
   reference: string | null
   receiptUrl: string | null
+  eventId: string | null
+  eventName: string | null
 }
 
 type Filter = "all" | Kind
@@ -24,9 +27,15 @@ export function LedgerList({
   items,
   emptyText,
   actions,
+  eventBase = "/events",
+  showEvent = true,
 }: {
   items: LedgerItem[]
   emptyText: string
+  /** Where event names link to: the public event page, or the admin editor. */
+  eventBase?: string
+  /** Off on an event's own page, where every row is the same event. */
+  showEvent?: boolean
   /** Admin-only controls for each row, keyed by transaction id. */
   actions?: Record<string, ReactNode>
 }) {
@@ -39,7 +48,7 @@ export function LedgerList({
       items.filter((t) => {
         if (filter !== "all" && t.kind !== filter) return false
         if (!q) return true
-        return [t.description, t.category, t.counterparty, t.reference]
+        return [t.description, t.category, t.counterparty, t.reference, t.eventName]
           .filter(Boolean)
           .some((v) => v!.toLowerCase().includes(q))
       }),
@@ -66,7 +75,7 @@ export function LedgerList({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search description, category, payee or OR number"
+            placeholder="Search description, event, payee or OR number"
             className="h-11 w-full rounded-md border border-line-strong bg-surface pr-3 pl-9 placeholder:text-muted"
           />
         </label>
@@ -100,7 +109,12 @@ export function LedgerList({
       ) : (
         <ul className="mt-3 divide-y divide-line overflow-hidden rounded-lg bg-surface ring-1 ring-line">
           {shown.map((t) => (
-            <LedgerRow key={t.id} item={t} actions={actions?.[t.id]} />
+            <LedgerRow
+              key={t.id}
+              item={t}
+              actions={actions?.[t.id]}
+              eventHref={showEvent && t.eventId ? `${eventBase}/${t.eventId}` : null}
+            />
           ))}
         </ul>
       )}
@@ -108,7 +122,15 @@ export function LedgerList({
   )
 }
 
-function LedgerRow({ item: t, actions }: { item: LedgerItem; actions?: ReactNode }) {
+function LedgerRow({
+  item: t,
+  actions,
+  eventHref,
+}: {
+  item: LedgerItem
+  actions?: ReactNode
+  eventHref: string | null
+}) {
   const isIn = t.kind === "collection"
   return (
     <li className="relative grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 py-3.5 pr-4 pl-5 md:grid-cols-[6.5rem_1fr_auto] md:items-baseline">
@@ -123,6 +145,14 @@ function LedgerRow({ item: t, actions }: { item: LedgerItem; actions?: ReactNode
         <p className="font-medium text-pretty">{t.description}</p>
         <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-muted">
           <span>{KIND_LABEL[t.kind]}, {t.category.toLowerCase()}</span>
+          {eventHref && t.eventName && (
+            <span>
+              For{" "}
+              <Link href={eventHref} className="text-cobalt-ink hover:underline">
+                {t.eventName}
+              </Link>
+            </span>
+          )}
           {t.counterparty && <span>{isIn ? "From" : "To"} {t.counterparty}</span>}
           {t.reference && <span>Ref. {t.reference}</span>}
           {t.receiptUrl && (

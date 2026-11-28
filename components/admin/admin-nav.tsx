@@ -6,6 +6,7 @@ import { RiExternalLinkLine } from "@remixicon/react"
 
 const LINKS = [
   { href: "/admin", label: "Ledger", match: (p: string) => p === "/admin" || p.startsWith("/admin/transactions") },
+  { href: "/admin/events", label: "Events", match: (p: string) => p.startsWith("/admin/events") },
   { href: "/admin/admins", label: "Admins", match: (p: string) => p.startsWith("/admin/admins") },
   { href: "/admin/activity", label: "Activity", match: (p: string) => p.startsWith("/admin/activity") },
   { href: "/admin/account", label: "Account", match: (p: string) => p.startsWith("/admin/account") },

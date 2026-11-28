@@ -111,6 +111,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/admin">["
       <LedgerList
         items={rows}
         actions={actions}
+        eventBase="/admin/events"
         emptyText={
           started
             ? `Nothing recorded for the ${TERM_LABEL[term].toLowerCase()} of ${ayLabel(year)} yet. Add the first transaction.`

@@ -8,21 +8,23 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import { db } from "@/db"
-import { auditLog, transaction, user, type Transaction } from "@/db/schema"
+import { auditLog, event, transaction, user, type Transaction } from "@/db/schema"
 import { auth } from "@/lib/auth"
 import { CATEGORIES, KINDS, formatPeso, isCategory, parsePesos } from "@/lib/ledger"
-import { LEDGER_TAG, getTransaction } from "@/lib/queries"
+import { LEDGER_TAG, getEvent, getTransaction } from "@/lib/queries"
 import { requireAdmin } from "@/lib/session"
 import {
   FIRST_ACADEMIC_YEAR,
   TERMS,
   TERM_LABEL,
+  academicYearOf,
   ayLabel,
   currentAcademicYear,
   formatDate,
   isIsoDate,
   termRange,
   todayInManila,
+  yearRange,
 } from "@/lib/terms"
 
 export type FormState = {
@@ -55,10 +57,12 @@ const transactionInput = z.object({
   counterparty: optional(120),
   reference: optional(60),
   receiptUrl: optional(500),
+  eventId: z.union([z.uuid(), z.literal("")]).transform((v) => v || null),
 })
 
-function snapshot(row: Transaction) {
+function snapshot(row: Transaction, eventName: string | null) {
   return {
+    eventName,
     occurredOn: row.occurredOn,
     kind: row.kind,
     category: row.category,
@@ -117,7 +121,15 @@ export async function saveTransaction(_: FormState, formData: FormData): Promise
     }
   }
 
+  let eventName: string | null = null
+  if (input.eventId) {
+    const linked = await getEvent(input.eventId)
+    if (!linked) return fail("That event no longer exists. Pick another or choose no event.")
+    eventName = linked.name
+  }
+
   const values = {
+    eventId: input.eventId,
     occurredOn: input.occurredOn,
     kind: input.kind,
     category: input.category,
@@ -132,6 +144,7 @@ export async function saveTransaction(_: FormState, formData: FormData): Promise
   if (input.id) {
     const before = await getTransaction(input.id)
     if (!before) return fail("This transaction no longer exists. It may have been deleted.")
+    const beforeEvent = before.eventId ? ((await getEvent(before.eventId))?.name ?? null) : null
     await db.batch([
       db
         .update(transaction)
@@ -142,8 +155,8 @@ export async function saveTransaction(_: FormState, formData: FormData): Promise
         action: "update",
         transactionId: input.id,
         summary: `Edited ${describe(before)}`,
-        before: snapshot(before),
-        after: values,
+        before: snapshot(before, beforeEvent),
+        after: { ...values, eventName },
       }),
     ])
   } else {
@@ -159,8 +172,8 @@ export async function saveTransaction(_: FormState, formData: FormData): Promise
         ...actor,
         action: "create",
         transactionId: id,
-        summary: `Added ${describe(values)}`,
-        after: values,
+        summary: `Added ${describe(values)}${eventName ? ` for ${eventName}` : ""}`,
+        after: { ...values, eventName },
       }),
     ])
   }
@@ -184,7 +197,7 @@ export async function deleteTransaction(formData: FormData) {
         action: "delete",
         transactionId: id.data,
         summary: `Deleted ${describe(before)}`,
-        before: snapshot(before),
+        before: snapshot(before, null),
       }),
     ])
     updateTag(LEDGER_TAG)
@@ -309,4 +322,119 @@ export async function changePassword(_: FormState, formData: FormData): Promise<
     }
   }
   redirect("/admin/account?changed=1")
+}
+
+/* ------------------------------------------------------------------ */
+/* Events                                                               */
+/* ------------------------------------------------------------------ */
+
+const eventInput = z.object({
+  id: z.union([z.uuid(), z.literal("")]).transform((v) => v || null),
+  name: z
+    .string()
+    .trim()
+    .min(3, "Give the event a name of at least 3 characters.")
+    .max(120, "Keep the name under 120 characters."),
+  heldOn: z.string().refine(isIsoDate, "Pick the date the event starts."),
+  endsOn: z
+    .string()
+    .refine((v) => v === "" || isIsoDate(v), "Pick a valid end date or leave it blank.")
+    .transform((v) => v || null),
+  description: optional(500),
+})
+
+export async function saveEvent(_: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireAdmin()
+  const raw = Object.fromEntries(
+    [...formData.entries()].map(([k, v]) => [k, typeof v === "string" ? v : ""])
+  )
+  const fail = (error: string): FormState => ({ error, fields: raw })
+
+  const parsed = eventInput.safeParse(raw)
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the form.")
+  const input = parsed.data
+
+  const earliest = yearRange(FIRST_ACADEMIC_YEAR).from
+  const latest = yearRange(currentAcademicYear()).to
+  if (input.heldOn < earliest || input.heldOn > latest) {
+    return fail(`Pick a start date between ${formatDate(earliest)} and ${formatDate(latest)}.`)
+  }
+  if (input.endsOn && input.endsOn < input.heldOn) {
+    return fail("The end date can't be before the start date.")
+  }
+
+  const values = {
+    name: input.name,
+    heldOn: input.heldOn,
+    endsOn: input.endsOn,
+    description: input.description,
+  }
+  const actor = { actorId: session.user.id, actorName: session.user.name }
+
+  if (input.id) {
+    const before = await getEvent(input.id)
+    if (!before) return fail("This event no longer exists. It may have been deleted.")
+    await db.batch([
+      db
+        .update(event)
+        .set({ ...values, updatedAt: sql`now()` })
+        .where(eq(event.id, input.id)),
+      db.insert(auditLog).values({
+        ...actor,
+        action: "update_event",
+        summary: `Edited event "${before.name}" (${formatDate(before.heldOn)})`,
+        before: {
+          name: before.name,
+          heldOn: before.heldOn,
+          endsOn: before.endsOn,
+          description: before.description,
+        },
+        after: values,
+      }),
+    ])
+  } else {
+    await db.batch([
+      db.insert(event).values({ ...values, createdBy: session.user.id }),
+      db.insert(auditLog).values({
+        ...actor,
+        action: "create_event",
+        summary: `Added event "${values.name}" (${formatDate(values.heldOn)})`,
+        after: values,
+      }),
+    ])
+  }
+
+  updateTag(LEDGER_TAG)
+  redirect(
+    `/admin/events?year=${academicYearOf(input.heldOn)}&saved=${input.id ? "updated" : "added"}`
+  )
+}
+
+export async function deleteEvent(formData: FormData) {
+  const session = await requireAdmin()
+  const id = z.uuid().safeParse(formData.get("id"))
+  if (!id.success) redirect("/admin/events")
+
+  const before = await getEvent(id.data)
+  if (before) {
+    // Linked transactions stay in the ledger; their event link is cleared.
+    await db.batch([
+      db.delete(event).where(eq(event.id, id.data)),
+      db.insert(auditLog).values({
+        actorId: session.user.id,
+        actorName: session.user.name,
+        action: "delete_event",
+        summary: `Deleted event "${before.name}" (${formatDate(before.heldOn)}). Its transactions were kept without an event.`,
+        before: {
+          name: before.name,
+          heldOn: before.heldOn,
+          endsOn: before.endsOn,
+          description: before.description,
+        },
+      }),
+    ])
+    updateTag(LEDGER_TAG)
+    redirect(`/admin/events?year=${before.academicYear}&saved=deleted`)
+  }
+  redirect("/admin/events")
 }

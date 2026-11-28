@@ -5,6 +5,7 @@ import Link from "next/link"
 
 import { saveTransaction, type FormState } from "@/app/admin/actions"
 import { CATEGORIES, KIND_LABEL, KINDS, type Kind } from "@/lib/ledger"
+import type { EventOption } from "@/lib/queries"
 import {
   TERMS,
   TERM_LABEL,
@@ -30,6 +31,7 @@ export type TransactionDefaults = {
   counterparty: string
   reference: string
   receiptUrl: string
+  eventId: string
 }
 
 /** Keeps a date inside the chosen semester and never after today. */
@@ -44,10 +46,12 @@ export function TransactionForm({
   defaults,
   years,
   today,
+  events,
 }: {
   defaults: TransactionDefaults
   years: number[]
   today: string
+  events: EventOption[]
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveTransaction, {})
   const f = state.fields
@@ -61,6 +65,11 @@ export function TransactionForm({
   const [counterparty, setCounterparty] = useState(f?.counterparty ?? defaults.counterparty)
   const [reference, setReference] = useState(f?.reference ?? defaults.reference)
   const [receiptUrl, setReceiptUrl] = useState(f?.receiptUrl ?? defaults.receiptUrl)
+  const [eventId, setEventId] = useState(f?.eventId ?? defaults.eventId)
+
+  // The selected year's events first, then other years, newest first.
+  const thisYear = events.filter((e) => e.academicYear === year)
+  const otherYears = events.filter((e) => e.academicYear !== year)
 
   const { from, to } = termRange(year, term)
   const max = to < today ? to : today
@@ -204,6 +213,37 @@ export function TransactionForm({
             </select>
           </Field>
         </div>
+
+        <Field
+          label="Event (optional)"
+          hint={
+            events.length === 0
+              ? "No events yet. Add them under Events to group spending by event."
+              : "Counts this toward the event's total on the public Events tab."
+          }
+        >
+          <select name="eventId" value={eventId} onChange={(e) => setEventId(e.target.value)} className={inputClass}>
+            <option value="">No event</option>
+            {thisYear.length > 0 && (
+              <optgroup label={ayLabel(year)}>
+                {thisYear.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name} ({formatDate(e.heldOn)})
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {otherYears.length > 0 && (
+              <optgroup label="Other academic years">
+                {otherYears.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name} ({formatDate(e.heldOn)})
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </select>
+        </Field>
 
         <Field label="Description" hint="What it was for, as students should read it on the public ledger.">
           <input

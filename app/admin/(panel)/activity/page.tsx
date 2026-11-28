@@ -30,6 +30,10 @@ const WHEN = new Intl.DateTimeFormat("en-PH", {
 })
 
 const FIELD_LABEL: Record<string, string> = {
+  name: "Name",
+  heldOn: "Starts on",
+  endsOn: "Ends on",
+  eventName: "Event",
   occurredOn: "Date",
   kind: "Type",
   category: "Category",
@@ -43,7 +47,7 @@ const FIELD_LABEL: Record<string, string> = {
 function show(key: string, value: unknown) {
   if (value === null || value === undefined || value === "") return "none"
   if (key === "amountCentavos") return formatPeso(Number(value))
-  if (key === "occurredOn") return formatDate(String(value))
+  if (key === "occurredOn" || key === "heldOn" || key === "endsOn") return formatDate(String(value))
   return String(value)
 }
 
@@ -68,7 +72,7 @@ async function ActivityList() {
   return (
     <ol className="mt-6 divide-y divide-line overflow-hidden rounded-lg bg-surface ring-1 ring-line">
       {entries.map((e) => {
-        const diff = e.action === "update" ? changes(e.before, e.after) : []
+        const diff = e.action === "update" || e.action === "update_event" ? changes(e.before, e.after) : []
         return (
           <li key={e.id} className="px-4 py-3.5">
             <p className="text-pretty">{e.summary}</p>

@@ -4,7 +4,6 @@ import { connection } from "next/server"
 import { CategoryBars, MonthChart } from "@/components/charts"
 import { LedgerList } from "@/components/ledger-list"
 import { PeriodPicker } from "@/components/period-picker"
-import { SiteFooter, SiteHeader } from "@/components/site-chrome"
 import { Statement } from "@/components/statement"
 import {
   categoryTotals,
@@ -28,21 +27,17 @@ import {
 export default function Page({ searchParams }: PageProps<"/">) {
   return (
     <>
-      <SiteHeader />
-      <main className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="max-w-2xl pt-8 pb-6 sm:pt-12">
-          <h1 className="type-display text-balance">Where CICS funds go</h1>
-          <p className="mt-3 text-pretty text-ink-2 sm:text-lg">
-            Every peso the CICS Student Council collects and spends, recorded by date with its
-            receipt. Pick a semester to see the balance, what the money went to, and each
-            transaction.
-          </p>
-        </div>
-        <Suspense fallback={<LedgerSkeleton />}>
-          <PublicLedger searchParams={searchParams} />
-        </Suspense>
-      </main>
-      <SiteFooter />
+      <div className="max-w-2xl pt-8 pb-6 sm:pt-12">
+        <h1 className="type-display text-balance">Where CICS funds go</h1>
+        <p className="mt-3 text-pretty text-ink-2 sm:text-lg">
+          Every peso the CICS Student Council collects and spends, recorded by date with its
+          receipt. Pick a semester to see the balance, what the money went to, and each
+          transaction.
+        </p>
+      </div>
+      <Suspense fallback={<LedgerSkeleton />}>
+        <PublicLedger searchParams={searchParams} />
+      </Suspense>
     </>
   )
 }

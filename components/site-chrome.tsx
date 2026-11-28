@@ -18,18 +18,14 @@ export function Wordmark({ admin = false }: { admin?: boolean }) {
   )
 }
 
-export function SiteHeader() {
+/** Public header. Admins reach the panel at /admin; it isn't linked here. */
+export function SiteHeader({ children }: { children?: React.ReactNode }) {
   return (
     <header className="border-b border-line bg-surface">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center px-4 sm:px-6">
         <Wordmark />
-        <Link
-          href="/admin"
-          className="shrink-0 rounded-md px-3 py-2 text-sm text-muted transition-colors hover:bg-surface-2 hover:text-ink"
-        >
-          Admin sign in
-        </Link>
       </div>
+      {children}
     </header>
   )
 }

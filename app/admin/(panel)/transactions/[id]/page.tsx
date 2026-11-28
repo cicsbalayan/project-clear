@@ -5,7 +5,7 @@ import { z } from "zod"
 
 import { TransactionForm } from "@/components/admin/transaction-form"
 import { centavosToInput } from "@/lib/ledger"
-import { getTransaction } from "@/lib/queries"
+import { eventOptions, getTransaction } from "@/lib/queries"
 import { requireAdmin } from "@/lib/session"
 import { FIRST_ACADEMIC_YEAR, academicYears, todayInManila } from "@/lib/terms"
 
@@ -26,7 +26,7 @@ async function EditTransaction({ params }: { params: PageProps<"/admin/transacti
   await connection()
   if (!z.uuid().safeParse(id).success) notFound()
 
-  const row = await getTransaction(id)
+  const [row, events] = await Promise.all([getTransaction(id), eventOptions()])
   if (!row) notFound()
 
   return (
@@ -45,7 +45,9 @@ async function EditTransaction({ params }: { params: PageProps<"/admin/transacti
         counterparty: row.counterparty ?? "",
         reference: row.reference ?? "",
         receiptUrl: row.receiptUrl ?? "",
+        eventId: row.eventId ?? "",
       }}
+      events={events}
     />
   )
 }

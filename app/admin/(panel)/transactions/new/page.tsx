@@ -3,6 +3,7 @@ import { connection } from "next/server"
 
 import { TransactionForm } from "@/components/admin/transaction-form"
 import { CATEGORIES } from "@/lib/ledger"
+import { eventOptions } from "@/lib/queries"
 import { requireAdmin } from "@/lib/session"
 import {
   FIRST_ACADEMIC_YEAR,
@@ -42,6 +43,7 @@ async function NewTransaction({
   const term = parsed === "all" ? termOf(today) : parsed
   const { from, to } = termRange(year, term)
   const occurredOn = today < from ? from : today > to ? to : today
+  const events = await eventOptions()
 
   return (
     <TransactionForm
@@ -58,7 +60,9 @@ async function NewTransaction({
         counterparty: "",
         reference: "",
         receiptUrl: "",
+        eventId: typeof sp.event === "string" ? sp.event : "",
       }}
+      events={events}
     />
   )
 }
