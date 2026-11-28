@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Project C.L.E.A.R
 
-## Getting Started
+Centralized Ledger for Educational Accountability and Reporting: the CICS
+Student Council's public record of every peso collected and spent.
 
-First, run the development server:
+- **Public ledger** (`/`): anyone can pick an academic year and semester and see
+  the balance, spending by category, month-by-month totals, and every
+  transaction with its receipt link. Read-only; no sign-in.
+- **Admin** (`/admin`): signed-in officers add, edit and delete transactions,
+  manage admin accounts, and review the activity log.
+
+## How academic years work
+
+Nothing is set up by hand. A transaction's date decides where it belongs:
+
+| Dates | Filed under |
+| --- | --- |
+| Aug 1 – Dec 31, 2025 | A.Y. 2025–2026, First semester |
+| Jan 1 – May 31, 2026 | A.Y. 2025–2026, Second semester |
+| Jun 1 – Jul 31, 2026 | A.Y. 2025–2026, Summer class |
+
+The database computes `academic_year` and `term` from the date (generated
+columns), and the app generates the list of academic years from the calendar.
+The same rules live in `lib/terms.ts`. Balances carry over: each period opens
+with everything collected minus everything spent before it.
+
+## Stack
+
+Next.js 16 (App Router, Cache Components), Neon Postgres through Drizzle ORM,
+Better Auth (email and password, admin plugin), Tailwind CSS 4.
+
+## Security model
+
+- No public sign-up. The first admin comes from `npm run admin:create`; admins
+  add each other at `/admin/admins`.
+- Every admin page and server action checks the session and `admin` role
+  against the database (`lib/session.ts`). `proxy.ts` only redirects visitors
+  with no session cookie.
+- Sign-in is limited to 5 attempts per minute per IP, tracked in the database
+  so it holds across serverless instances.
+- All input is validated on the server: dates must fall inside the chosen
+  semester and not in the future, amounts are stored as whole centavos, and
+  receipt links must be https.
+- Every create, edit and delete is written to `audit_log` in the same batch as
+  the change, with before and after copies.
+
+## Local setup
 
 ```bash
+cp .env.example .env.local      # fill in DATABASE_URL and BETTER_AUTH_SECRET
+npm install
+npm run db:migrate              # create tables in Neon
+ADMIN_NAME="Your Name" ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='a-long-password' npm run admin:create
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+After changing `db/schema.ts`, run `npm run db:generate` and commit the new
+file in `db/migrations`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploying
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Vercel project in the `sin1` (Singapore) region, next to the Neon database in
+`ap-southeast-1`. Set `DATABASE_URL`, `BETTER_AUTH_SECRET` and
+`BETTER_AUTH_URL` (the production URL) in the Vercel project's environment
+variables, and run `npm run db:migrate` against production before deploying
+schema changes.

@@ -1,0 +1,267 @@
+"use client"
+
+import { useActionState, useState } from "react"
+import Link from "next/link"
+
+import { saveTransaction, type FormState } from "@/app/admin/actions"
+import { CATEGORIES, KIND_LABEL, KINDS, type Kind } from "@/lib/ledger"
+import {
+  TERMS,
+  TERM_LABEL,
+  TERM_MONTHS,
+  academicYearOf,
+  ayLabel,
+  formatDate,
+  termOf,
+  termRange,
+  type Term,
+} from "@/lib/terms"
+import { Field, buttonClass, inputClass } from "./fields"
+
+export type TransactionDefaults = {
+  id?: string
+  year: number
+  term: Term
+  occurredOn: string
+  kind: Kind
+  category: string
+  description: string
+  amount: string
+  counterparty: string
+  reference: string
+  receiptUrl: string
+}
+
+/** Keeps a date inside the chosen semester and never after today. */
+function clampDate(date: string, year: number, term: Term, today: string) {
+  const { from, to } = termRange(year, term)
+  const max = to < today ? to : today
+  if (date && date >= from && date <= max) return date
+  return max >= from ? max : from
+}
+
+export function TransactionForm({
+  defaults,
+  years,
+  today,
+}: {
+  defaults: TransactionDefaults
+  years: number[]
+  today: string
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(saveTransaction, {})
+  const f = state.fields
+  const [year, setYear] = useState(Number(f?.year ?? defaults.year))
+  const [term, setTerm] = useState<Term>((f?.term as Term) ?? defaults.term)
+  const [date, setDate] = useState(f?.occurredOn ?? defaults.occurredOn)
+  const [kind, setKind] = useState<Kind>((f?.kind as Kind) ?? defaults.kind)
+  const [category, setCategory] = useState(f?.category ?? defaults.category)
+  const [description, setDescription] = useState(f?.description ?? defaults.description)
+  const [amount, setAmount] = useState(f?.amount ?? defaults.amount)
+  const [counterparty, setCounterparty] = useState(f?.counterparty ?? defaults.counterparty)
+  const [reference, setReference] = useState(f?.reference ?? defaults.reference)
+  const [receiptUrl, setReceiptUrl] = useState(f?.receiptUrl ?? defaults.receiptUrl)
+
+  const { from, to } = termRange(year, term)
+  const max = to < today ? to : today
+  const termStarted = from <= today
+  const editing = Boolean(defaults.id)
+
+  function choosePeriod(nextYear: number, nextTerm: Term) {
+    setYear(nextYear)
+    setTerm(nextTerm)
+    setDate((d) => clampDate(d, nextYear, nextTerm, today))
+  }
+
+  function chooseKind(next: Kind) {
+    setKind(next)
+    if (!CATEGORIES[next].includes(category)) setCategory(CATEGORIES[next][0])
+  }
+
+  return (
+    <form action={action} className="flex flex-col gap-6 pb-24 sm:pb-0">
+      <input type="hidden" name="id" value={defaults.id ?? ""} />
+      <input type="hidden" name="year" value={year} />
+      <input type="hidden" name="term" value={term} />
+      <input type="hidden" name="kind" value={kind} />
+
+      {state.error && (
+        <p role="alert" className="rounded-md bg-surface px-4 py-3 text-sm text-danger ring-1 ring-line">
+          {state.error}
+        </p>
+      )}
+
+      <fieldset className="flex flex-col gap-4 rounded-lg bg-surface p-4 ring-1 ring-line sm:p-5">
+        <legend className="sr-only">When</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Academic year">
+            <select
+              value={year}
+              onChange={(e) => choosePeriod(Number(e.target.value), term)}
+              className={inputClass}
+            >
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {ayLabel(y)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Semester">
+            <select
+              value={term}
+              onChange={(e) => choosePeriod(year, e.target.value as Term)}
+              className={inputClass}
+            >
+              {TERMS.map((t) => (
+                <option key={t} value={t}>
+                  {TERM_LABEL[t]} ({TERM_MONTHS[t]})
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <Field
+          label="Date"
+          hint={
+            termStarted
+              ? `Between ${formatDate(from)} and ${formatDate(max)}.`
+              : `This semester starts ${formatDate(from, "long")}. Pick a semester that has started.`
+          }
+        >
+          <input
+            type="date"
+            name="occurredOn"
+            required
+            min={from}
+            max={max}
+            value={date}
+            disabled={!termStarted}
+            onChange={(e) => {
+              const next = e.target.value
+              setDate(next)
+              // Typing a date from another semester moves the pickers along with it.
+              if (next.length === 10 && (next < from || next > to)) {
+                setYear(academicYearOf(next))
+                setTerm(termOf(next))
+              }
+            }}
+            className={inputClass}
+          />
+        </Field>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-4 rounded-lg bg-surface p-4 ring-1 ring-line sm:p-5">
+        <legend className="sr-only">What</legend>
+        <div role="radiogroup" aria-label="Type" className="grid grid-cols-2 gap-1 rounded-lg bg-surface-2 p-1 ring-1 ring-line">
+          {KINDS.map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={kind === k}
+              onClick={() => chooseKind(k)}
+              className={`flex h-11 items-center justify-center gap-2 rounded-md font-medium transition-colors ${
+                kind === k ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted"
+              }`}
+            >
+              <span aria-hidden className={`size-2.5 rounded-full ${k === "collection" ? "bg-in" : "bg-out"}`} />
+              {KIND_LABEL[k]}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Amount in pesos">
+            <div className="relative">
+              <span aria-hidden className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted">
+                ₱
+              </span>
+              <input
+                name="amount"
+                inputMode="decimal"
+                autoComplete="off"
+                required
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className={`${inputClass} type-amount pl-8`}
+              />
+            </div>
+          </Field>
+          <Field label="Category">
+            <select
+              name="category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              className={inputClass}
+            >
+              {CATEGORIES[kind].map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+
+        <Field label="Description" hint="What it was for, as students should read it on the public ledger.">
+          <input
+            name="description"
+            required
+            maxLength={200}
+            placeholder={kind === "expense" ? "Snacks for Git Started orientation" : "Membership fees, BSIT 1A"}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className={inputClass}
+          />
+        </Field>
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-4 rounded-lg bg-surface p-4 ring-1 ring-line sm:p-5">
+        <legend className="sr-only">Proof</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={kind === "expense" ? "Paid to (optional)" : "Received from (optional)"}>
+            <input
+              name="counterparty"
+              maxLength={120}
+              value={counterparty}
+              onChange={(e) => setCounterparty(e.target.value)}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="OR or reference number (optional)">
+            <input
+              name="reference"
+              maxLength={60}
+              value={reference}
+              onChange={(e) => setReference(e.target.value)}
+              className={inputClass}
+            />
+          </Field>
+        </div>
+        <Field label="Receipt link (optional)" hint="A shared link to the scanned receipt, like the Project C.L.E.A.R Google Drive.">
+          <input
+            name="receiptUrl"
+            type="url"
+            inputMode="url"
+            maxLength={500}
+            placeholder="https://drive.google.com/…"
+            value={receiptUrl}
+            onChange={(e) => setReceiptUrl(e.target.value)}
+            className={inputClass}
+          />
+        </Field>
+      </fieldset>
+
+      <div className="fixed inset-x-0 bottom-0 z-10 flex gap-3 border-t border-line bg-surface/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0">
+        <button type="submit" disabled={pending || !termStarted} className={`${buttonClass.primary} flex-1 sm:flex-none`}>
+          {pending ? "Saving…" : editing ? "Save changes" : "Add transaction"}
+        </button>
+        <Link href={`/admin?year=${year}&term=${term}`} className={`${buttonClass.secondary} flex-1 sm:flex-none`}>
+          Cancel
+        </Link>
+      </div>
+    </form>
+  )
+}

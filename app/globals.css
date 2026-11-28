@@ -1,26 +1,164 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Project C.L.E.A.R — a public ledger. Cool paper, navy ink, CICS cobalt
+ * for the interface. Money in and money out use a validated data pair
+ * (blue / orange) so they never depend on red/green.
+ */
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root {
+  color-scheme: light;
+  --paper: #f3f5fb;
+  --surface: #ffffff;
+  --surface-2: #f7f8fc;
+  --ink: #0e1430;
+  --ink-2: #3c4566;
+  --muted: #5d6689;
+  --line: #dde2ef;
+  --line-strong: #c4cbe0;
+  --cobalt: #3a5bff;
+  --cobalt-ink: #2442e0;
+  --on-cobalt: #ffffff;
+  --in: #257de0; /* collections */
+  --out: #f47230; /* expenses */
+  --danger: #c4314b;
+  --ok: #0f7a4a;
+  --focus: #3a5bff;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #0a0f24;
+    --surface: #121933;
+    --surface-2: #0f1530;
+    --ink: #e6eaff;
+    --ink-2: #c3c9e6;
+    --muted: #97a0c8;
+    --line: #232c52;
+    --line-strong: #323d6b;
+    --cobalt: #6f8bff;
+    --cobalt-ink: #9aaeff;
+    --on-cobalt: #0a0f24;
+    --in: #338ced;
+    --out: #e76624;
+    --danger: #ff7a8f;
+    --ok: #4ad29a;
+    --focus: #9aaeff;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0a0f24;
+  --surface: #121933;
+  --surface-2: #0f1530;
+  --ink: #e6eaff;
+  --ink-2: #c3c9e6;
+  --muted: #97a0c8;
+  --line: #232c52;
+  --line-strong: #323d6b;
+  --cobalt: #6f8bff;
+  --cobalt-ink: #9aaeff;
+  --on-cobalt: #0a0f24;
+  --in: #338ced;
+  --out: #e76624;
+  --danger: #ff7a8f;
+  --ok: #4ad29a;
+  --focus: #9aaeff;
+}
+
+@theme inline {
+  --font-sans: var(--font-saira), ui-sans-serif, system-ui, sans-serif;
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-cobalt: var(--cobalt);
+  --color-cobalt-ink: var(--cobalt-ink);
+  --color-on-cobalt: var(--on-cobalt);
+  --color-in: var(--in);
+  --color-out: var(--out);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+}
+
+@layer base {
+  html {
+    background: var(--paper);
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.55;
+    background: var(--paper);
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--cobalt) 25%, transparent);
+  }
+}
+
+/* Saira's width axis: wide for headings, normal for reading. */
+@utility type-display {
+  font-stretch: 116%;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  font-size: clamp(1.9rem, 1.3rem + 2.6vw, 3rem);
+}
+
+@utility type-title {
+  font-stretch: 110%;
+  font-weight: 660;
+  line-height: 1.15;
+  font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.5rem);
+}
+
+@utility type-amount {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  white-space: nowrap;
+}
+
+/*
+ * The statement card ends in a torn receipt edge: a row of triangles cut
+ * out of the bottom with a mask.
+ */
+@utility receipt-edge {
+  --tooth: 14px;
+  padding-bottom: calc(var(--tooth) + 1.25rem);
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)
+      50% / var(--tooth) 100%;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--tooth) / 2) no-repeat,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)
+      bottom / var(--tooth) calc(var(--tooth) / 2) repeat-x;
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
