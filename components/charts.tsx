@@ -122,7 +122,9 @@ export function MonthChart({ rows, range }: { rows: MonthRow[]; range: { from: s
         </div>
 
         <ol className="relative ml-14 flex h-40 items-end gap-1 sm:gap-2">
-          {months.map((m) => {
+          {months.map((m, i) => {
+            // Anchor tooltips inward near the edges so they never widen the page.
+            const align = i < months.length / 3 ? "start" : i >= (months.length * 2) / 3 ? "end" : "center"
             const tip = `${MONTH_LONG.format(new Date(`${m.month}-01T00:00:00Z`))}: collected ${formatPeso(m.collected)}, spent ${formatPeso(m.spent)}`
             return (
               <li key={m.month} className="group relative flex h-full flex-1 items-end justify-center">
@@ -140,7 +142,9 @@ export function MonthChart({ rows, range }: { rows: MonthRow[]; range: { from: s
                     style={{ height: `${(m.spent / max) * 100}%`, minHeight: m.spent ? 2 : 0 }}
                   />
                 </div>
-                <Tip above>{tip}</Tip>
+                <Tip above align={align}>
+                  {tip}
+                </Tip>
               </li>
             )
           })}
@@ -157,12 +161,29 @@ export function MonthChart({ rows, range }: { rows: MonthRow[]; range: { from: s
   )
 }
 
-/** Hover and keyboard-focus tooltip. Pure CSS: shown while the group is hovered or focused. */
-function Tip({ children, above }: { children: React.ReactNode; above?: boolean }) {
+const TIP_ALIGN = {
+  start: "left-0",
+  center: "left-1/2 -translate-x-1/2",
+  end: "right-0",
+} as const
+
+/**
+ * Hover and keyboard-focus tooltip, pure CSS. It is display:none until
+ * shown, so it takes no layout space and can't cause sideways scrolling.
+ */
+function Tip({
+  children,
+  above,
+  align = "center",
+}: {
+  children: React.ReactNode
+  above?: boolean
+  align?: keyof typeof TIP_ALIGN
+}) {
   return (
     <span
       role="tooltip"
-      className={`pointer-events-none absolute left-1/2 z-10 w-max max-w-64 -translate-x-1/2 rounded-md bg-ink px-2.5 py-1.5 text-xs text-paper opacity-0 shadow-lg transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 ${
+      className={`pointer-events-none absolute z-10 hidden w-max max-w-64 rounded-md bg-ink px-2.5 py-1.5 text-xs text-paper shadow-lg group-focus-within:block group-hover:block ${TIP_ALIGN[align]} ${
         above ? "bottom-full mb-2" : "top-full mt-1"
       }`}
     >

@@ -44,6 +44,7 @@ const pesoCompact = new Intl.NumberFormat("en-PH", {
   style: "currency",
   currency: "PHP",
   notation: "compact",
+  minimumFractionDigits: 0,
   maximumFractionDigits: 1,
 })
 
