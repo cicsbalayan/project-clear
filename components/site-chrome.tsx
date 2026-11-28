@@ -32,8 +32,8 @@ export function SiteHeader({ children }: { children?: React.ReactNode }) {
 
 export function SiteFooter() {
   return (
-    <footer className="mt-16 border-t border-line">
-      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-muted sm:px-6 md:flex-row md:justify-between">
+    <footer className="relative border-t border-line bg-paper">
+      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 pt-8 pb-24 text-sm text-muted sm:px-6 md:flex-row md:justify-between lg:pb-28">
         <p className="max-w-xl text-pretty">
           Project C.L.E.A.R stands for Centralized Ledger for Educational Accountability and
           Reporting, the transparency initiative of the CICS Student Council.

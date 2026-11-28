@@ -22,7 +22,7 @@ export function PublicTabs() {
 
 export function PublicTabsLinks({ pathname, query }: { pathname: string | null; query: string }) {
   return (
-    <nav aria-label="Sections" className="mx-auto flex max-w-6xl gap-1 px-2 sm:px-4">
+    <nav aria-label="Sections" className="flex gap-1 px-2 sm:px-4 lg:px-0">
       {TABS.map((t) => {
         const active = pathname ? t.match(pathname) : false
         return (
@@ -30,8 +30,8 @@ export function PublicTabsLinks({ pathname, query }: { pathname: string | null; 
             key={t.href}
             href={`${t.href}${query}`}
             aria-current={active ? "page" : undefined}
-            className={`border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
-              active ? "border-cobalt text-ink" : "border-transparent text-muted hover:text-ink"
+            className={`border-b-2 px-3 py-2.5 text-sm font-medium transition-colors lg:py-5 ${
+              active ? "border-[#5ce1ff] text-ink" : "border-transparent text-muted hover:text-ink"
             }`}
           >
             {t.label}
