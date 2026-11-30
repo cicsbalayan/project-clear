@@ -3,7 +3,7 @@
 import { useFormStatus } from "react-dom"
 import { RiDeleteBinLine } from "@remixicon/react"
 
-import { deleteTransaction } from "@/app/admin/actions"
+import { deleteTransaction } from "@/app/admin/transaction-actions"
 import { buttonClass } from "./fields"
 
 function Submit({ description }: { description: string }) {

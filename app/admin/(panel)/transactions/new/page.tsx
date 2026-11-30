@@ -61,6 +61,7 @@ async function NewTransaction({
         reference: "",
         receiptUrl: "",
         eventId: typeof sp.event === "string" ? sp.event : "",
+        payers: "",
       }}
       events={events}
     />

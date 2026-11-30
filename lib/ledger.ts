@@ -30,6 +30,9 @@ export const CATEGORIES: Record<Kind, readonly string[]> = {
   ],
 }
 
+/** Collections in this category can name the students who paid. */
+export const MEMBERSHIP_CATEGORY = "Membership fees"
+
 export function isCategory(kind: Kind, category: string) {
   return CATEGORIES[kind].includes(category)
 }

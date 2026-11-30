@@ -3,8 +3,10 @@
 import { useActionState, useState } from "react"
 import Link from "next/link"
 
-import { saveTransaction, type FormState } from "@/app/admin/actions"
-import { CATEGORIES, KIND_LABEL, KINDS, type Kind } from "@/lib/ledger"
+import type { FormState } from "@/app/admin/actions"
+import { saveTransaction } from "@/app/admin/transaction-actions"
+import { CATEGORIES, KIND_LABEL, KINDS, MEMBERSHIP_CATEGORY, type Kind } from "@/lib/ledger"
+import { MAX_PAYERS, splitPayers } from "@/lib/payers"
 import type { EventOption } from "@/lib/queries"
 import {
   TERMS,
@@ -32,6 +34,8 @@ export type TransactionDefaults = {
   reference: string
   receiptUrl: string
   eventId: string
+  /** SR codes, one per line. Membership fees only. */
+  payers: string
 }
 
 /** Keeps a date inside the chosen semester and never after today. */
@@ -66,6 +70,9 @@ export function TransactionForm({
   const [reference, setReference] = useState(f?.reference ?? defaults.reference)
   const [receiptUrl, setReceiptUrl] = useState(f?.receiptUrl ?? defaults.receiptUrl)
   const [eventId, setEventId] = useState(f?.eventId ?? defaults.eventId)
+  const [payers, setPayers] = useState(f?.payers ?? defaults.payers)
+  const payerCount = new Set(splitPayers(payers)).size
+  const membershipFee = kind === "collection" && category === MEMBERSHIP_CATEGORY
 
   // The selected year's events first, then other years, newest first.
   const thisYear = events.filter((e) => e.academicYear === year)
@@ -256,6 +263,24 @@ export function TransactionForm({
             className={inputClass}
           />
         </Field>
+
+        {membershipFee && (
+          <Field
+            label={`Students who paid (optional)${payerCount ? `: ${payerCount}` : ""}`}
+            hint={`SR codes, one per line, or paste a column from the class list (up to ${MAX_PAYERS}). Each student then sees this payment in the CICS membership app. Not shown on the public ledger.`}
+          >
+            <textarea
+              name="payers"
+              rows={payerCount > 3 ? 6 : 3}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={"23-12345\n23-12346"}
+              value={payers}
+              onChange={(e) => setPayers(e.target.value)}
+              className={`${inputClass} h-auto py-2 font-mono`}
+            />
+          </Field>
+        )}
       </fieldset>
 
       <fieldset className="flex flex-col gap-4 rounded-lg bg-surface p-4 ring-1 ring-line sm:p-5">

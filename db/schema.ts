@@ -156,6 +156,16 @@ export const transaction = pgTable(
     receiptUrl: text("receipt_url"),
     /** Optional: the event this money was collected or spent for. */
     eventId: uuid("event_id").references(() => event.id, { onDelete: "set null" }),
+    /**
+     * Membership fees only: SR codes of the students this collection covers
+     * (one for a single payment, a whole section for a class collection).
+     * Admin-only: never selected by the public ledger. The CICS membership
+     * app reads it through /api/v1/membership-payments.
+     */
+    payerSrCodes: text("payer_sr_codes")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     academicYear: integer("academic_year")
       .notNull()
       .generatedAlwaysAs(academicYearOf("occurred_on")),
@@ -171,6 +181,7 @@ export const transaction = pgTable(
     index("transaction_period_idx").on(t.academicYear, t.term, t.occurredOn),
     index("transaction_date_idx").on(t.occurredOn),
     index("transaction_event_idx").on(t.eventId),
+    index("transaction_payers_idx").using("gin", t.payerSrCodes),
     check("transaction_amount_positive", sql`${t.amountCentavos} > 0`),
     check("transaction_kind_valid", sql`${t.kind} IN ('collection', 'expense')`),
   ]

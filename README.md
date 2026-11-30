@@ -9,6 +9,19 @@ Student Council's public record of every peso collected and spent.
 - **Admin** (`/admin`): signed-in officers add, edit and delete transactions,
   manage admin accounts, and review the activity log.
 
+## Membership-fee payments in the CICS membership app
+
+A collection in the **Membership fees** category has an optional "Students
+who paid" box: SR codes, one per line (one student, or a whole section pasted
+from the class list). They're stored in `transaction.payer_sr_codes` and are
+never shown on the public ledger.
+
+The CICS membership admin calls `GET /api/v1/membership-payments?srCode=23-12345`
+with `Authorization: Bearer $MEMBERSHIP_API_KEY` on behalf of a signed-in
+student, and the app shows the matching payments under Profile → Payment
+history. For a section entry the app shows the total and how many students it
+covered. The API is off until `MEMBERSHIP_API_KEY` is set.
+
 ## How academic years work
 
 Nothing is set up by hand. A transaction's date decides where it belongs:
@@ -64,7 +77,8 @@ deploy to production at https://cics-project-clear.vercel.app (Vercel
 project `cics-project-clear`, region `sin1`, next to the Neon database in
 `ap-southeast-1`). Other branches get preview deployments.
 
-Production needs `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL`
+Production needs `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and
+`MEMBERSHIP_API_KEY`
 set in the Vercel project's environment variables (already configured).
 Preview deployments have no database variables on purpose, so they can't
 touch production data.

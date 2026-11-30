@@ -46,6 +46,7 @@ async function EditTransaction({ params }: { params: PageProps<"/admin/transacti
         reference: row.reference ?? "",
         receiptUrl: row.receiptUrl ?? "",
         eventId: row.eventId ?? "",
+        payers: row.payerSrCodes.join("\n"),
       }}
       events={events}
     />
