@@ -33,10 +33,6 @@ export const CATEGORIES: Record<Kind, readonly string[]> = {
 /** Collections in this category can name the students who paid. */
 export const MEMBERSHIP_CATEGORY = "Membership fees"
 
-export function isCategory(kind: Kind, category: string) {
-  return CATEGORIES[kind].includes(category)
-}
-
 const peso = new Intl.NumberFormat("en-PH", {
   style: "currency",
   currency: "PHP",
@@ -58,17 +54,4 @@ export function formatPeso(centavos: number) {
 
 export function formatPesoCompact(centavos: number) {
   return pesoCompact.format(centavos / 100)
-}
-
-/** "1,234.50" or "1234.5" → 123450. Returns null if not a valid amount. */
-export function parsePesos(input: string) {
-  const clean = input.replace(/[₱,\s]/g, "")
-  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null
-  const [whole, frac = ""] = clean.split(".")
-  const centavos = Number(whole) * 100 + Number(frac.padEnd(2, "0"))
-  return Number.isSafeInteger(centavos) ? centavos : null
-}
-
-export function centavosToInput(centavos: number) {
-  return (centavos / 100).toFixed(2)
 }

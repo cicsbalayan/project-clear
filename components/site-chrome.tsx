@@ -4,13 +4,13 @@ import Link from "next/link"
 export const CICS_SITE = "https://cics-main-page.vercel.app"
 export const CICS_EMAIL = "cics.balayan@g.batstate-u.edu.ph"
 
-export function Wordmark({ admin = false }: { admin?: boolean }) {
+export function Wordmark() {
   return (
-    <Link href={admin ? "/admin" : "/"} className="flex min-w-0 items-center gap-2.5 rounded-md">
+    <Link href="/" className="flex min-w-0 items-center gap-2.5 rounded-md">
       <Image src="/cics-logo.png" alt="" width={36} height={36} className="size-9 shrink-0" priority />
       <span className="min-w-0 leading-tight">
         <span className="block font-semibold [font-stretch:115%]">
-          Project C.L.E.A.R{admin && <span className="font-normal text-muted"> admin</span>}
+          Project C.L.E.A.R
         </span>
         <span className="block truncate text-xs text-muted">CICS Student Council, BatStateU Balayan</span>
       </span>
@@ -18,7 +18,7 @@ export function Wordmark({ admin = false }: { admin?: boolean }) {
   )
 }
 
-/** Public header. Admins reach the panel at /admin; it isn't linked here. */
+/** Public header. The ledger is managed in the CICS Membership console. */
 export function SiteHeader({ children }: { children?: React.ReactNode }) {
   return (
     <header className="border-b border-line bg-surface">

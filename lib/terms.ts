@@ -10,7 +10,7 @@
  *          2026-06-20 → A.Y. 2025–2026, Summer class.
  *
  * The database computes the same thing in generated columns
- * (db/schema.ts); keep the two in sync.
+ * (cics-membership-admin lib/db/ledger-schema.ts); keep them in sync.
  */
 
 export const TERMS = ["first", "second", "summer"] as const
@@ -38,13 +38,6 @@ export const TERM_MONTHS: Record<Term, string> = {
 export const FIRST_ACADEMIC_YEAR = 2010
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/
-
-export function isIsoDate(value: string) {
-  const m = ISO_DATE.exec(value)
-  if (!m) return false
-  const d = new Date(`${value}T00:00:00Z`)
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value
-}
 
 function parts(date: string) {
   const m = ISO_DATE.exec(date)

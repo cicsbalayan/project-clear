@@ -1,21 +1,24 @@
 import "server-only"
 
-import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm"
 import { cacheLife, cacheTag } from "next/cache"
 
 import { db } from "@/db"
-import { auditLog, event, transaction, user } from "@/db/schema"
-import { LEDGER_ROLES } from "@/lib/roles"
+import { event, transaction } from "@/db/schema"
 import { termRange, yearRange, type Term } from "@/lib/terms"
 
 export type Period = { year: number; term: Term | "all" }
 
-/** Every admin write calls updateTag(LEDGER_TAG), so cached reads stay exact. */
+/**
+ * The CICS Membership console calls POST /api/v1/revalidate after every
+ * ledger change, which expires this tag, so cached reads stay exact. The
+ * hourly lifetime only matters if that call ever fails.
+ */
 export const LEDGER_TAG = "ledger"
 
 function ledgerCache() {
   cacheTag(LEDGER_TAG)
-  cacheLife("days")
+  cacheLife("hours")
 }
 
 export function periodRange({ year, term }: Period) {
@@ -142,30 +145,6 @@ export async function listTransactions(period: Period, limit = 2000) {
 
 export type LedgerRow = Awaited<ReturnType<typeof listTransactions>>[number]
 
-export async function getTransaction(id: string) {
-  const [row] = await db.select().from(transaction).where(eq(transaction.id, id)).limit(1)
-  return row ?? null
-}
-
-/** Everyone who can manage the ledger: console admins first, then ledger officers. */
-export async function listAdmins() {
-  return db
-    .select({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      createdAt: user.createdAt,
-    })
-    .from(user)
-    .where(inArray(user.role, [...LEDGER_ROLES]))
-    .orderBy(asc(user.role), asc(user.createdAt))
-}
-
-export async function recentActivity(limit = 100) {
-  return db.select().from(auditLog).orderBy(desc(auditLog.createdAt)).limit(limit)
-}
-
 /* ------------------------------------------------------------------ */
 /* Events                                                               */
 /* ------------------------------------------------------------------ */
@@ -249,23 +228,4 @@ export async function eventDetail(id: string) {
     categories: categories.map((c) => ({ ...c, total: Number(c.total), count: Number(c.count) })),
     items,
   }
-}
-
-/** Every event, newest first, for the admin transaction form's picker. */
-export async function eventOptions() {
-  "use cache"
-  ledgerCache()
-
-  return db
-    .select({ id: event.id, name: event.name, heldOn: event.heldOn, academicYear: event.academicYear })
-    .from(event)
-    .orderBy(desc(event.heldOn), asc(event.name))
-    .limit(1000)
-}
-
-export type EventOption = Awaited<ReturnType<typeof eventOptions>>[number]
-
-export async function getEvent(id: string) {
-  const [row] = await db.select().from(event).where(eq(event.id, id)).limit(1)
-  return row ?? null
 }

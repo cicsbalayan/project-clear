@@ -12,13 +12,13 @@ import { TERM_LABEL, ayLabel } from "@/lib/terms"
 
 /**
  * Membership-fee collections that list this SR code as a payer, newest
- * first. Cached with the rest of the ledger, so every admin write refreshes
- * it. Other payers' SR codes never leave this function.
+ * first. Cached with the rest of the ledger, so every console change
+ * refreshes it (see LEDGER_TAG). Other payers' SR codes never leave this function.
  */
 export async function membershipPayments(srCode: string) {
   "use cache"
   cacheTag(LEDGER_TAG)
-  cacheLife("days")
+  cacheLife("hours")
 
   const rows = await db
     .select({

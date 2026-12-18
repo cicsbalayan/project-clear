@@ -3,30 +3,30 @@
 Centralized Ledger for Educational Accountability and Reporting: the CICS
 Student Council's public record of every peso collected and spent.
 
-- **Public ledger** (`/`): anyone can pick an academic year and semester and see
-  the balance, spending by category, month-by-month totals, and every
-  transaction with its receipt link. Read-only; no sign-in.
-- **Admin** (`/admin`): signed-in officers add, edit and delete transactions,
-  manage admin accounts, and review the activity log.
+Anyone can pick an academic year and semester and see the balance, spending
+by category, month-by-month totals, every transaction with its receipt link,
+and what each council event cost. The site is read-only and has no sign-in.
+
+## Managed from the CICS Membership console
+
+C.L.E.A.R has no admin site of its own. Officers add, edit and delete
+transactions and events, and review the activity log, in the CICS Membership
+console ([cics-membership-admin](https://github.com/cicsbalayan/cics-membership-admin),
+sidebar → Ledger). `/admin` here redirects there.
 
 ## One database with the CICS membership app
 
-Since December 2026 C.L.E.A.R has no database of its own. It uses the CICS
-membership database (Neon `odd-cherry-00063278`, database `membership`), the
-same one as [cics-membership-admin](https://github.com/cicsbalayan/cics-membership-admin)
-and the mobile app. The ledger lives in `ledger_transaction`, `ledger_event`
-and `ledger_audit_log`; accounts are the membership app's `user` table.
+C.L.E.A.R reads the CICS membership database (Neon `odd-cherry-00063278`,
+database `membership`): tables `ledger_transaction` and `ledger_event`.
 
 - **cics-membership-admin owns the schema.** Its `lib/db/ledger-schema.ts`
   defines the ledger tables and its `drizzle/` folder migrates them.
-  `db/schema.ts` here only mirrors them. To change a ledger table, change it
-  there, migrate, then update the mirror here.
-- **Who can open `/admin`:** membership console admins (role `admin`) with
-  their console email and password, and ledger-only officers (role `ledger`)
-  added on `/admin/admins`. Ledger officers can't open the membership
-  console, and console admins are added and removed only in the console.
-  Students' accounts can't sign in here.
-- The console's sidebar links here under Council → Ledger.
+  `db/schema.ts` here only mirrors what this site reads. To change a ledger
+  table, change it there, migrate, then update the mirror here.
+- **Freshness.** Public reads are cached (`lib/queries.ts`, tag `ledger`).
+  After every change the console calls `POST /api/v1/revalidate` with
+  `Authorization: Bearer $MEMBERSHIP_API_KEY`, which expires the tag. If that
+  call ever fails, the cache still expires within the hour.
 
 ## Membership-fee payments in the CICS membership app
 
@@ -59,37 +59,27 @@ with everything collected minus everything spent before it.
 ## Stack
 
 Next.js 16 (App Router, Cache Components), Neon Postgres through Drizzle ORM,
-Better Auth (email and password, admin plugin), Tailwind CSS 4.
+React Three Fiber for the chain view, Tailwind CSS 4.
 
 ## Security model
 
-- No sign-up. Console admins come from the membership console; ledger
-  officers are added at `/admin/admins` (a new account, or ledger access for
-  an existing membership account, which keeps its own password).
-- Every admin page and server action checks the session and an `admin` or
-  `ledger` role against the database (`lib/session.ts`, `lib/roles.ts`).
-  `proxy.ts` only redirects visitors with no session cookie. Ledger officers
-  get no Better Auth admin powers, so they can't list or edit other accounts.
-- Sign-in is limited to 5 attempts per minute per IP, tracked in the database
-  so it holds across serverless instances.
-- All input is validated on the server: dates must fall inside the chosen
-  semester and not in the future, amounts are stored as whole centavos, and
-  receipt links must be https.
-- Every create, edit and delete is written to `ledger_audit_log` in the same
-  batch as the change, with before and after copies.
+- Nothing here writes to the database. The only endpoints are the two keyed
+  APIs for the console: `GET /api/v1/membership-payments` and
+  `POST /api/v1/revalidate`, both off until `MEMBERSHIP_API_KEY` is set.
+- Public queries never select payer SR codes or who made a change.
 
 ## Local setup
 
 ```bash
-cp .env.example .env.local      # fill in DATABASE_URL and BETTER_AUTH_SECRET
+cp .env.example .env.local      # fill in DATABASE_URL
 npm install
 npm run dev
 ```
 
 Point `DATABASE_URL` at a Neon branch of the membership database, never at
-production: `neon branches create --project-id odd-cherry-00063278`, then run
-cics-membership-admin's `npm run db:migrate` and `npm run admin:create`
-against that branch to get the tables and a console admin to sign in with.
+production: `neon branches create --project-id odd-cherry-00063278`. To try
+edits end to end, run the console against the same branch with
+`CLEAR_API_URL=http://localhost:3000` and the same key.
 
 ## Deploying
 
@@ -98,9 +88,8 @@ deploy to production at https://cics-project-clear.vercel.app (Vercel
 project `cics-project-clear`, region `sin1`, next to the Neon database in
 `ap-southeast-1`). Other branches get preview deployments.
 
-Production needs `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` and
-`MEMBERSHIP_API_KEY`
-set in the Vercel project's environment variables (already configured).
+Production needs `DATABASE_URL` and `MEMBERSHIP_API_KEY` set in the Vercel
+project's environment variables (already configured).
 Preview deployments have no database variables on purpose, so they can't
 touch production data.
 

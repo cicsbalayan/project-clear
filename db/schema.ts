@@ -1,12 +1,10 @@
 import { sql } from "drizzle-orm"
 import {
   bigint,
-  boolean,
   check,
   date,
   index,
   integer,
-  jsonb,
   pgTable,
   text,
   timestamp,
@@ -14,99 +12,12 @@ import {
 } from "drizzle-orm/pg-core"
 
 /*
- * One database for the council: these tables live in the CICS membership
- * database (Neon odd-cherry-00063278). Its admin repo,
- * cicsbalayan/cics-membership-admin, owns the schema and the migrations
- * (lib/db/schema.ts and lib/db/ledger-schema.ts there); this file only
- * mirrors the tables C.L.E.A.R uses. Change a table there first.
+ * C.L.E.A.R is the public, read-only face of the council ledger. The tables
+ * live in the CICS membership database (Neon odd-cherry-00063278) and are
+ * managed from the CICS Membership console (cicsbalayan/cics-membership-admin),
+ * which owns the schema and migrations in lib/db/ledger-schema.ts. This file
+ * only mirrors the columns C.L.E.A.R reads. Change a table there first.
  */
-
-/* ------------------------------------------------------------------ */
-/* Auth: the membership app's Better Auth tables, shared               */
-/* ------------------------------------------------------------------ */
-
-/**
- * Every account: students, console admins (role "admin") and ledger-only
- * officers (role "ledger"). Only the last two can open /admin.
- */
-export const user = pgTable("user", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull().default(false),
-  image: text("image"),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at")
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-  role: text("role"),
-  banned: boolean("banned").default(false),
-  banReason: text("ban_reason"),
-  banExpires: timestamp("ban_expires"),
-})
-
-export const session = pgTable("session", {
-  id: text("id").primaryKey(),
-  expiresAt: timestamp("expires_at").notNull(),
-  token: text("token").notNull().unique(),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at")
-    .notNull()
-    .$onUpdate(() => new Date()),
-  ipAddress: text("ip_address"),
-  userAgent: text("user_agent"),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  impersonatedBy: text("impersonated_by"),
-})
-
-export const account = pgTable("account", {
-  id: text("id").primaryKey(),
-  accountId: text("account_id").notNull(),
-  providerId: text("provider_id").notNull(),
-  userId: text("user_id")
-    .notNull()
-    .references(() => user.id, { onDelete: "cascade" }),
-  accessToken: text("access_token"),
-  refreshToken: text("refresh_token"),
-  idToken: text("id_token"),
-  accessTokenExpiresAt: timestamp("access_token_expires_at"),
-  refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
-  scope: text("scope"),
-  password: text("password"),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at")
-    .notNull()
-    .$onUpdate(() => new Date()),
-})
-
-export const verification = pgTable("verification", {
-  id: text("id").primaryKey(),
-  identifier: text("identifier").notNull(),
-  value: text("value").notNull(),
-  expiresAt: timestamp("expires_at").notNull(),
-  createdAt: timestamp("created_at").notNull().defaultNow(),
-  updatedAt: timestamp("updated_at")
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-})
-
-/** A student's membership; C.L.E.A.R only checks whether one exists. */
-export const membership = pgTable("membership", {
-  id: uuid("id").primaryKey(),
-  userId: text("user_id").notNull(),
-})
-
-/** Sign-in throttling shared across serverless instances. */
-export const rateLimit = pgTable("rate_limit", {
-  id: text("id").primaryKey(),
-  key: text("key").notNull().unique(),
-  count: integer("count").notNull(),
-  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
-})
 
 /* ------------------------------------------------------------------ */
 /* Ledger                                                               */
@@ -143,7 +54,7 @@ export const event = pgTable(
     term: text("term", { enum: ["first", "second", "summer"] })
       .notNull()
       .generatedAlwaysAs(termOf("held_on")),
-    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdBy: text("created_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -192,8 +103,8 @@ export const transaction = pgTable(
     term: text("term", { enum: ["first", "second", "summer"] })
       .notNull()
       .generatedAlwaysAs(termOf("occurred_on")),
-    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
-    updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+    createdBy: text("created_by"),
+    updatedBy: text("updated_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -207,36 +118,5 @@ export const transaction = pgTable(
   ]
 )
 
-/** Every change an admin makes to the ledger, with before/after copies. */
-export const auditLog = pgTable(
-  "ledger_audit_log",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    actorId: text("actor_id").references(() => user.id, { onDelete: "set null" }),
-    /** Copied at write time so the log stays readable if the admin is removed. */
-    actorName: text("actor_name").notNull(),
-    action: text("action", {
-      enum: [
-        "create",
-        "update",
-        "delete",
-        "add_admin",
-        "remove_admin",
-        "create_event",
-        "update_event",
-        "delete_event",
-      ],
-    }).notNull(),
-    transactionId: uuid("transaction_id"),
-    summary: text("summary").notNull(),
-    before: jsonb("before"),
-    after: jsonb("after"),
-  },
-  (t) => [index("ledger_audit_created_idx").on(t.createdAt)]
-)
-
 export type Transaction = typeof transaction.$inferSelect
-export type NewTransaction = typeof transaction.$inferInsert
-export type AuditEntry = typeof auditLog.$inferSelect
 export type Event = typeof event.$inferSelect

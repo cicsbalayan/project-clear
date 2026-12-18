@@ -1,6 +1,6 @@
 "use client"
 
-import { useDeferredValue, useMemo, useState, type ReactNode } from "react"
+import { useDeferredValue, useMemo, useState } from "react"
 import Link from "next/link"
 import { RiExternalLinkLine, RiSearchLine } from "@remixicon/react"
 
@@ -26,18 +26,12 @@ type Filter = "all" | Kind
 export function LedgerList({
   items,
   emptyText,
-  actions,
-  eventBase = "/events",
   showEvent = true,
 }: {
   items: LedgerItem[]
   emptyText: string
-  /** Where event names link to: the public event page, or the admin editor. */
-  eventBase?: string
   /** Off on an event's own page, where every row is the same event. */
   showEvent?: boolean
-  /** Admin-only controls for each row, keyed by transaction id. */
-  actions?: Record<string, ReactNode>
 }) {
   const [query, setQuery] = useState("")
   const [filter, setFilter] = useState<Filter>("all")
@@ -112,8 +106,7 @@ export function LedgerList({
             <LedgerRow
               key={t.id}
               item={t}
-              actions={actions?.[t.id]}
-              eventHref={showEvent && t.eventId ? `${eventBase}/${t.eventId}` : null}
+              eventHref={showEvent && t.eventId ? `/events/${t.eventId}` : null}
             />
           ))}
         </ul>
@@ -124,11 +117,9 @@ export function LedgerList({
 
 function LedgerRow({
   item: t,
-  actions,
   eventHref,
 }: {
   item: LedgerItem
-  actions?: ReactNode
   eventHref: string | null
 }) {
   const isIn = t.kind === "collection"
@@ -167,7 +158,6 @@ function LedgerRow({
             </a>
           )}
         </p>
-        {actions && <div className="mt-2 flex gap-2">{actions}</div>}
       </div>
 
       <p className="type-amount self-start text-right font-semibold md:self-baseline">
