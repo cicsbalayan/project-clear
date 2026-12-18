@@ -1,10 +1,11 @@
 import "server-only"
 
-import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm"
 import { cacheLife, cacheTag } from "next/cache"
 
 import { db } from "@/db"
 import { auditLog, event, transaction, user } from "@/db/schema"
+import { LEDGER_ROLES } from "@/lib/roles"
 import { termRange, yearRange, type Term } from "@/lib/terms"
 
 export type Period = { year: number; term: Term | "all" }
@@ -146,17 +147,19 @@ export async function getTransaction(id: string) {
   return row ?? null
 }
 
+/** Everyone who can manage the ledger: console admins first, then ledger officers. */
 export async function listAdmins() {
   return db
     .select({
       id: user.id,
       name: user.name,
       email: user.email,
+      role: user.role,
       createdAt: user.createdAt,
     })
     .from(user)
-    .where(eq(user.role, "admin"))
-    .orderBy(asc(user.createdAt))
+    .where(inArray(user.role, [...LEDGER_ROLES]))
+    .orderBy(asc(user.role), asc(user.createdAt))
 }
 
 export async function recentActivity(limit = 100) {

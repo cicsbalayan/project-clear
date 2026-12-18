@@ -8,9 +8,10 @@ import { redirect } from "next/navigation"
 import { z } from "zod"
 
 import { db } from "@/db"
-import { auditLog, event, user } from "@/db/schema"
+import { auditLog, event, membership, session as sessionTable, user } from "@/db/schema"
 import { auth } from "@/lib/auth"
 import { LEDGER_TAG, getEvent } from "@/lib/queries"
+import { isLedgerRole } from "@/lib/roles"
 import { requireAdmin } from "@/lib/session"
 import {
   FIRST_ACADEMIC_YEAR,
@@ -60,15 +61,41 @@ export async function addAdmin(_: FormState, formData: FormData): Promise<FormSt
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Check the form.", fields }
   }
+  const actor = { actorId: session.user.id, actorName: session.user.name }
+
+  // Accounts are shared with the CICS membership app, so the email may
+  // already be a student's. Give that account ledger access; it keeps its
+  // own password.
+  const [existing] = await db
+    .select({ id: user.id, name: user.name, role: user.role })
+    .from(user)
+    .where(eq(user.email, parsed.data.email))
+    .limit(1)
+  if (existing) {
+    if (isLedgerRole(existing.role)) {
+      return { error: `${existing.name} can already manage the ledger.`, fields }
+    }
+    await db.batch([
+      db.update(user).set({ role: "ledger" }).where(eq(user.id, existing.id)),
+      db.insert(auditLog).values({
+        ...actor,
+        action: "add_admin",
+        summary: `Gave ${existing.name} (${parsed.data.email}) access to the ledger`,
+      }),
+    ])
+    revalidatePath("/admin/admins")
+    redirect("/admin/admins?added=existing")
+  }
 
   try {
+    // A server call with no request headers: requireAdmin above is the
+    // check. Ledger officers aren't Better Auth admins, so passing their
+    // session would be refused.
     const { user: created } = await auth.api.createUser({
-      body: { ...parsed.data, role: "admin" },
-      headers: await headers(),
+      body: { ...parsed.data, role: "ledger" },
     })
     await db.insert(auditLog).values({
-      actorId: session.user.id,
-      actorName: session.user.name,
+      ...actor,
       action: "add_admin",
       summary: `Added admin ${created.name} (${created.email})`,
     })
@@ -86,24 +113,45 @@ export async function addAdmin(_: FormState, formData: FormData): Promise<FormSt
   redirect("/admin/admins?added=1")
 }
 
+/**
+ * Removes a ledger officer. Console admins are managed in the CICS
+ * Membership console, so they're left alone here.
+ */
 export async function removeAdmin(formData: FormData) {
   const session = await requireAdmin()
   const userId = String(formData.get("userId") ?? "")
   if (!userId || userId === session.user.id) redirect("/admin/admins")
 
   const [target] = await db
-    .select({ name: user.name, email: user.email })
+    .select({ name: user.name, email: user.email, role: user.role })
     .from(user)
     .where(eq(user.id, userId))
     .limit(1)
-  if (target) {
-    await auth.api.removeUser({ body: { userId }, headers: await headers() })
-    await db.insert(auditLog).values({
+  if (target?.role === "ledger") {
+    const [member] = await db
+      .select({ id: membership.id })
+      .from(membership)
+      .where(eq(membership.userId, userId))
+      .limit(1)
+    const audit = db.insert(auditLog).values({
       actorId: session.user.id,
       actorName: session.user.name,
       action: "remove_admin",
       summary: `Removed admin ${target.name} (${target.email})`,
     })
+    if (member) {
+      // A student who also kept the books keeps their membership: drop the
+      // ledger access and sign them out everywhere.
+      await db.batch([
+        db.update(user).set({ role: "user" }).where(eq(user.id, userId)),
+        db.delete(sessionTable).where(eq(sessionTable.userId, userId)),
+        audit,
+      ])
+    } else {
+      // Sessions and the password go with the account (cascade). Their
+      // ledger entries keep their history; the author becomes unknown.
+      await db.batch([db.delete(user).where(eq(user.id, userId)), audit])
+    }
   }
   revalidatePath("/admin/admins")
   redirect("/admin/admins?removed=1")

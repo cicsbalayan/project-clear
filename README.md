@@ -9,6 +9,25 @@ Student Council's public record of every peso collected and spent.
 - **Admin** (`/admin`): signed-in officers add, edit and delete transactions,
   manage admin accounts, and review the activity log.
 
+## One database with the CICS membership app
+
+Since December 2026 C.L.E.A.R has no database of its own. It uses the CICS
+membership database (Neon `odd-cherry-00063278`, database `membership`), the
+same one as [cics-membership-admin](https://github.com/cicsbalayan/cics-membership-admin)
+and the mobile app. The ledger lives in `ledger_transaction`, `ledger_event`
+and `ledger_audit_log`; accounts are the membership app's `user` table.
+
+- **cics-membership-admin owns the schema.** Its `lib/db/ledger-schema.ts`
+  defines the ledger tables and its `drizzle/` folder migrates them.
+  `db/schema.ts` here only mirrors them. To change a ledger table, change it
+  there, migrate, then update the mirror here.
+- **Who can open `/admin`:** membership console admins (role `admin`) with
+  their console email and password, and ledger-only officers (role `ledger`)
+  added on `/admin/admins`. Ledger officers can't open the membership
+  console, and console admins are added and removed only in the console.
+  Students' accounts can't sign in here.
+- The console's sidebar links here under Council → Ledger.
+
 ## Membership-fee payments in the CICS membership app
 
 A collection in the **Membership fees** category has an optional "Students
@@ -44,31 +63,33 @@ Better Auth (email and password, admin plugin), Tailwind CSS 4.
 
 ## Security model
 
-- No public sign-up. The first admin comes from `npm run admin:create`; admins
-  add each other at `/admin/admins`.
-- Every admin page and server action checks the session and `admin` role
-  against the database (`lib/session.ts`). `proxy.ts` only redirects visitors
-  with no session cookie.
+- No sign-up. Console admins come from the membership console; ledger
+  officers are added at `/admin/admins` (a new account, or ledger access for
+  an existing membership account, which keeps its own password).
+- Every admin page and server action checks the session and an `admin` or
+  `ledger` role against the database (`lib/session.ts`, `lib/roles.ts`).
+  `proxy.ts` only redirects visitors with no session cookie. Ledger officers
+  get no Better Auth admin powers, so they can't list or edit other accounts.
 - Sign-in is limited to 5 attempts per minute per IP, tracked in the database
   so it holds across serverless instances.
 - All input is validated on the server: dates must fall inside the chosen
   semester and not in the future, amounts are stored as whole centavos, and
   receipt links must be https.
-- Every create, edit and delete is written to `audit_log` in the same batch as
-  the change, with before and after copies.
+- Every create, edit and delete is written to `ledger_audit_log` in the same
+  batch as the change, with before and after copies.
 
 ## Local setup
 
 ```bash
 cp .env.example .env.local      # fill in DATABASE_URL and BETTER_AUTH_SECRET
 npm install
-npm run db:migrate              # create tables in Neon
-ADMIN_NAME="Your Name" ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='a-long-password' npm run admin:create
 npm run dev
 ```
 
-After changing `db/schema.ts`, run `npm run db:generate` and commit the new
-file in `db/migrations`.
+Point `DATABASE_URL` at a Neon branch of the membership database, never at
+production: `neon branches create --project-id odd-cherry-00063278`, then run
+cics-membership-admin's `npm run db:migrate` and `npm run admin:create`
+against that branch to get the tables and a console admin to sign in with.
 
 ## Deploying
 
@@ -83,5 +104,5 @@ set in the Vercel project's environment variables (already configured).
 Preview deployments have no database variables on purpose, so they can't
 touch production data.
 
-Schema changes: run `npm run db:generate`, commit the migration, and run
-`npm run db:migrate` against production before merging to `main`.
+Schema changes go through cics-membership-admin (see above): migrate
+production there first, then merge the matching `db/schema.ts` change here.
